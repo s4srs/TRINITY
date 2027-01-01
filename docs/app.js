@@ -1,5 +1,6 @@
 import * as db from './db.js';
 import {getSky,getAscendant,ENGINE_INFO} from './astro-engine.js';
+import {buildDailyReport,calculateVimshottari,jhoraDashaAt,matchJHoraBirth} from './jyotish-engine.js';
 const $=s=>document.querySelector(s);
 const key=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const fromKey=k=>new Date(k+'T12:00:00');
@@ -129,17 +130,17 @@ function sky(at){return getSky(at,window.Astronomy)}
 function lagna(at,lat,lon){return getAscendant(at,lat,lon,window.Astronomy)}
 const place=x=>`${SIGNS[Math.floor(x/30)]} ${Math.floor(x%30)}°${String(Math.floor(x*60%60)).padStart(2,'0')}′`;
 function periods(start,years,first,now){let t=start;for(let i=0;i<9;i++){const [name,y]=LORDS[(first+i)%9],len=years*y/120*31557600000;if(now<t+len)return {name,i:(first+i)%9,start:t,years:years*y/120,end:t+len};t+=len}}
-async function astro(n){const rec=await db.get('birthProfile','owner');if(n!==turn)return;
+async function astro(n){const [rec,jh]=await Promise.all([db.get('birthProfile','owner'),db.get('appSettings','jhjson')]);if(n!==turn)return;
  $('#view').innerHTML=`<div class="grid"><section><h2>Birth details</h2><form data-id="owner">${field('birthDate','Date of birth','date')}${field('birthTime','Time of birth','time')}${field('place','Place of birth','text')}${field('lat','Latitude (north positive)','number')}${field('lon','Longitude (east positive)','number')}${field('tz','Hours ahead of UTC (India 5.5)','number')}</form><button id="calc">Calculate</button></section><section id="out"><h2>Chart</h2><p class="dim">Fill in all details and tap Calculate.</p></section></div>`;
  bind($('form'),'birthProfile',rec);$('form').onsubmit=e=>e.preventDefault();
  const calc=()=>{const v=k=>$(`[name=${k}]`).value;if(['birthDate','birthTime','lat','lon','tz'].some(k=>v(k)===''))return say('Fill date, time, latitude, longitude and UTC hours.');
   if(!window.Astronomy)return say('The astronomy library did not load. Check your connection and reload.');
   const born=new Date(Date.parse(v('birthDate')+'T'+v('birthTime')+'Z')-v('tz')*3600000),now=new Date(),natal=sky(born).p,cur=sky(now).p,asc=lagna(born,+v('lat'),+v('lon'));
   const sign=x=>Math.floor(x/30),from=(x,base)=>(sign(x)-sign(base)+12)%12+1,moon=natal.Moon,ni=Math.floor(moon/(40/3)),frac=moon/(40/3)%1;
-  const md=periods(born-frac*LORDS[ni%9][1]*31557600000,120,ni%9,+now),ad=md&&periods(md.start,md.years,md.i,+now),pd=ad&&periods(ad.start,ad.years,ad.i,+now);
+  const calcD=calculateVimshottari(+born,moon,+now),md=calcD.md,ad=calcD.ad,pd=calcD.pd;const refD=matchJHoraBirth(jh?.data?.birth_details,rec)?jhoraDashaAt(jh?.data?.horoscope?.graha_dashas?.vimsottari,+now,+rec.tz):null;const displayD=refD||{md:md?.name,ad:ad?.name,pd:pd?.name,source:'TRINITY calculated Vimshottari (365.25-day year)'};
   const mh=from(cur.Moon,moon),ok=[1,3,6,7,10,11].includes(mh),day=x=>new Date(x).toLocaleDateString(undefined,{dateStyle:'medium'});
   $('#out').innerHTML=`<h2>Calculated chart</h2><p>Ascendant: ${place(asc)}<br>Moon: ${SIGNS[sign(moon)]}, ${NAKS[ni]} pada ${Math.floor(frac*4)+1}</p>${Object.entries(natal).map(([k,x])=>`<p>${k}: ${place(x)}, house ${from(x,asc)}</p>`).join('')}
-  <h2>Vimshottari now</h2>${[['Mahadasha',md],['Antardasha',ad],['Pratyantar',pd]].map(([l,d])=>d?`<p>${l}: ${d.name}<br><span class="dim">${day(d.start)} to ${day(d.end)}</span></p>`:'').join('')}
+  <h2>Vimshottari now</h2>${[['Mahadasha',displayD.md],['Antardasha',displayD.ad],['Pratyantar',displayD.pd]].map(([l,d])=>d?`<p>${l}: ${esc(d)}</p>`:'').join('')+`<p class="dim">${esc(displayD.source)}${refD&&refD.nextStart?'; next transition '+new Date(refD.nextStart).toLocaleString():''}</p>`}
   <h2>Today (traditional reading)</h2><p>The Moon is in house ${mh} from your natal Moon, a theme of ${HOUSE[mh-1]}. Tradition treats this as ${ok?'a supportive day to act':'a day to go gently and finish what is pending'}.</p><p class="dim">Astrology is a traditional practice, not a proven prediction.</p>
   <h2>Transits now</h2>${Object.entries(cur).map(([k,x])=>`<p>${k}: ${place(x)}, house ${from(x,asc)} from ascendant</p>`).join('')}<p class="dim">Positions: ${ENGINE_INFO.label}; Rahu and Ketu are mean nodes. Whole-sign houses. Check against trusted software, especially near a sign boundary.</p>`;rich(born,natal,asc,md)};
  $('#calc').onclick=()=>{try{calc()}catch(e){fail(e)}};if(rec?.lat&&rec?.birthDate)$('#calc').click()}
@@ -241,20 +242,44 @@ const PLAN=['Soya 30–40 g dry weight','Sprouts 1 bowl, steamed','Cucumber 1','
 async function planButton(n){const list=await db.all('task');if(n!==turn)return;const miss=PLAN.filter(p=>!list.some(t=>t.title===p&&t.repeat==='daily'));
  $('.grid').insertAdjacentHTML('afterbegin',`<section><h2>My daily food and movement</h2><p>${PLAN.join('<br>')}</p>${miss.length?'<button id="plan">Add to my daily tasks</button>':'<p class="dim">Added. Tick them off in Tasks.</p>'}</section>`);
  if(miss.length)$('#plan').onclick=()=>db.putMany(miss.map((title,i)=>['task',stamp(null,{id:uid()+i,title,priority:2,repeat:'daily',due:'',from:key(new Date()),done:{}})])).then(render).catch(fail)}
-const GOOD={Sun:[3,6,10,11],Moon:[1,3,6,7,10,11],Mars:[3,6,11],Mercury:[2,4,6,8,10,11],Jupiter:[2,5,7,9,11],Venus:[1,2,3,4,5,8,9,11,12],Saturn:[3,6,11],Rahu:[3,6,11],Ketu:[3,6,11]};
-const RULER=['Mars','Venus','Mercury','Moon','Sun','Mercury','Venus','Mars','Jupiter','Saturn','Saturn','Jupiter'];
-const AREAS=[['Career',[10,6],'Finish one important piece of work.','Check details and avoid rushing decisions.'],['Finance',[2,11],'A good day to review savings and dues.','Postpone optional spending.'],['Relationships',[7,5],'Reach out and spend time with someone.','Listen first and let small things pass.'],['Health and energy',[1,6],'Use the energy for yoga and a walk.','Keep movement gentle and sleep on time.'],['Spirituality',[9,12],'Add one extra round of japa.','Keep the usual practice short and steady.']];
-async function horoscope(n){const b=await db.get('birthProfile','owner');if(n!==turn)return;const top=h=>$('.grid').insertAdjacentHTML('afterbegin',`<section><h2>Your horoscope for today</h2>${h}</section>`);
- if(!window.Astronomy||!b?.birthDate||!b.birthTime||[b.lat,b.lon,b.tz].some(v=>v===''||v==null))return top('<p class="dim">Fill in your birth details below, then reopen Astro.</p>');
- const born=new Date(Date.parse(b.birthDate+'T'+b.birthTime+'Z')-b.tz*3600000),natal=sky(born).p,cur=sky(new Date()).p,asc=lagna(born,+b.lat,+b.lon),s=x=>Math.floor(x/30),from=(x,base)=>(s(x)-s(base)+12)%12+1;
- const good=p=>GOOD[p].includes(from(cur[p],natal.Moon)),word=v=>v>0?'Supportive':v<0?'Go gently':'Mixed';
- const m=natal.Moon/(40/3),i=Math.floor(m)%9,md=periods(born-(m%1)*LORDS[i][1]*31557600000,120,i,Date.now()),ad=md&&periods(md.start,md.years,md.i,Date.now()),lords=[...new Set([md?.name,ad?.name].filter(Boolean))];
- const line=p=>`${p} is in house ${from(cur[p],asc)} from your ascendant and ${from(cur[p],natal.Moon)} from your Moon (${good(p)?'favourable':'testing'})`;
- const areas=AREAS.map(([name,houses,yes,no])=>{const lord=RULER[(s(asc)+houses[0]-1)%12],ps=[...new Set([lord,...Object.keys(cur).filter(p=>houses.includes(from(cur[p],asc)))])];
-  const score=ps.reduce((a,p)=>a+(good(p)?1:-1)*(lords.includes(p)?2:1),0);
-  return `<p><b>${name}: ${word(score)}</b><br>${score>0?yes:no}<br><span class="dim">Why: ${ps.map((p,j)=>(j===0?`house ${houses[0]} lord; `:'')+line(p)).join('. ')}.</span></p>`}).join('');
- top(`<p><b>Overall: ${word(good('Moon')?1:-1)}</b><br>The Moon is moving through house ${from(cur.Moon,natal.Moon)} from your birth Moon, touching ${HOUSE[from(cur.Moon,natal.Moon)-1]}.</p>${areas}<p>Running period: ${lords.join(' / ')}.<br><span class="dim">${lords.map(line).join('. ')}.</span></p><button id="deep">Explain my day in detail</button><p class="dim">A simplified traditional reading of your chart, not a certain prediction or medical or financial advice.</p>`);
- $('#deep').onclick=()=>{if(!$('#q'))return;$('#q').value="Explain today's horoscope for me using my chart, dasha and transits, with one practical action.";$('#q').scrollIntoView({block:'center'});$('#ask').click()}}
+async function horoscope(n){
+ const [b,saved]=await Promise.all([db.get('birthProfile','owner'),db.get('appSettings','jhjson')]);if(n!==turn)return;
+ const top=h=>$('.grid').insertAdjacentHTML('afterbegin',\`<section><h2>Your personalised Jyotish analysis</h2>\${h}</section>\`);
+ if(!window.Astronomy||!b?.birthDate||!b.birthTime||[b.lat,b.lon,b.tz].some(v=>v===''||v==null))
+  return top('<p class="dim">Complete birth details in Astro, then calculate your chart.</p>');
+ const born=new Date(Date.parse(b.birthDate+'T'+b.birthTime+'Z')-b.tz*3600000),at=new Date(),natal=sky(born).p,transits=sky(at).p,ascendant=lagna(born,+b.lat,+b.lon);
+ const importedBirth=saved?.data?.birth_details,matched=matchJHoraBirth(importedBirth,b);
+ const jhD=matched?jhoraDashaAt(saved?.data?.horoscope?.graha_dashas?.vimsottari,+at,+b.tz):null;
+ const calcD=calculateVimshottari(+born,natal.Moon,+at);
+ const dasha=jhD||{md:calcD.md?.name,ad:calcD.ad?.name,pd:calcD.pd?.name,source:'TRINITY calculated Vimshottari (365.25-day year)',start:calcD.pd?.start,end:calcD.pd?.end};
+ const report=buildDailyReport({natal,ascendant,transits,at:+at,timezone:+b.tz,dasha,Astronomy:window.Astronomy});
+ const dateText=at.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ const dashaLine=['md','ad','pd'].map((k,i)=>dasha[k]?\`<b>\${['Mahadasha','Antardasha','Pratyantar'][i]}:</b> \${esc(dasha[k])}\`:'').filter(Boolean).join(' · ');
+ const next=dasha.nextStart?\`Next dasha transition: \${new Date(dasha.nextStart).toLocaleString()}\`:dasha.end?\`Calculated period boundary: \${new Date(dasha.end).toLocaleString()}\`:'';
+ const p=report.panchanga;
+ const areas=report.areas.map(a=>\`<article class="astro-area"><h3>\${esc(a.name)} — \${esc(a.status)}</h3><p>\${esc(a.action)}</p><details><summary>Why the engine says this</summary><ul>\${a.reasons.map(x=>\`<li>\${esc(x)}</li>\`).join('')||'<li>No strong rule trigger was found.</li>'}</ul></details></article>\`).join('');
+ const natalRows=Object.entries(report.natal.planets).map(([name,x])=>\`<tr><td>\${esc(name)}</td><td>\${esc(x.sign)}</td><td>\${x.house}</td><td>\${esc(x.dignity)}</td><td>\${esc(x.functional.role)}</td><td>\${x.retrograde?'Retrograde':'Direct'}\${x.combust?', combust':''}</td></tr>\`).join('');
+ const transitRows=report.transits.map(x=>\`<tr><td>\${esc(x.name)}</td><td>\${esc(x.sign)} \${Math.floor(x.longitude%30)}°</td><td>\${x.houseFromLagna}</td><td>\${x.houseFromMoon}</td></tr>\`).join('');
+ const contactRows=report.closeContacts.map(x=>\`<li>\${esc(x.transit)} transit \${esc(x.type)} natal \${esc(x.natal)} (orb \${x.orb}°)</li>\`).join('');
+ const conjunctions=report.natal.conjunctions.map(x=>\`<li>\${esc(x.a)} conjunct \${esc(x.b)} (\${x.orb}°)</li>\`).join('');
+ const lordRows=report.natal.houseLords.map(x=>\`<li>House \${x.house} (\${esc(x.sign)}) → \${esc(x.lord)}</li>\`).join('');
+ top(\`<p class="dim">\${esc(dateText)} · \${esc(ENGINE_INFO.label)}</p>
+ <h3>Central theme: \${esc(report.centralTheme)}</h3>
+ <p><b>Running periods:</b> \${dashaLine||'Unavailable'}<br><span class="dim">\${esc(dasha.source||'Calculated from natal Moon')}\${next?' · '+esc(next):''}</span></p>
+ \${matched?'<p class="dim">JHora reference matched to your saved birth profile. Vimshottari start boundaries below come from the imported JHora sequence.</p>':saved?'<p class="dim">The imported JHora chart does not match the current saved birth profile, so it was not used for dasha timing.</p>':'<p class="dim">Import a matching JHora JSON to calibrate dasha boundaries. The local calculation remains an approximation.</p>'}
+ <h3>Today's Panchanga snapshot</h3><p>Vara: \${esc(p.vara)} · Tithi: \${esc(p.tithi)}<br>Nakshatra: \${esc(p.nakshatra)} pada \${p.pada}<br>Yoga: \${esc(p.yoga)} · Karana: \${esc(p.karana)}</p><p class="dim">\${esc(p.note)}</p>
+ <h3>Moon today</h3><p>\${esc(report.moon.sign)} · house \${report.moon.houseFromLagna} from Lagna and house \${report.moon.houseFromNatalMoon} from natal Moon.</p>
+ <h3>Daily synthesis by life area</h3>\${areas}
+ <h3>Shad Ripu observation</h3><p><b>\${esc(report.reflection.ripu)} — \${esc(report.reflection.theme)}</b><br>\${esc(report.reflection.question)}</p><p class="dim">This is a contemplative prompt associated with the strongest active dasha lord, not a diagnosis or claim about your personality.</p>
+ <details><summary>Transit positions and houses</summary><div style="overflow:auto"><table><thead><tr><th>Graha</th><th>Transit</th><th>From Lagna</th><th>From Moon</th></tr></thead><tbody>\${transitRows}</tbody></table></div></details>
+ <details><summary>Natal strength, lordship and condition</summary><div style="overflow:auto"><table><thead><tr><th>Graha</th><th>Sign</th><th>House</th><th>Dignity</th><th>Functional role</th><th>Motion/combustion</th></tr></thead><tbody>\${natalRows}</tbody></table></div></details>
+ <details><summary>House lordships</summary><ul>\${lordRows}</ul></details>
+ <details><summary>Natal conjunctions</summary><ul>\${conjunctions||'<li>No conjunctions within the engine 8° orb.</li>'}</ul></details>
+ <details><summary>Close transit-to-natal contacts</summary><ul>\${contactRows||'<li>No close contacts within the selected orbs.</li>'}</ul></details>
+ <p class="dim">Method: whole-sign houses; Parashari 7th aspects plus Mars 4th/8th, Jupiter 5th/9th and Saturn 3rd/10th are exposed in natal structure. Daily scoring is a transparent heuristic combining dasha lordship/dignity and transit house contacts; it is not a classical bala calculation or a guaranteed prediction. Panchanga is an instant snapshot, not a sunrise-corrected local almanac.</p>
+ <button id="deep">Ask the chart guide to explain this analysis</button>\`);
+ $('#deep').onclick=()=>{if(!$('#q'))return;$('#q').value="Explain today's TRINITY Jyotish analysis in depth. Separate calculated facts from traditional interpretation, and connect the active Mahadasha, Antardasha, Pratyantar, natal placements, transits and Shad Ripu reflection.";$('#q').scrollIntoView({block:'center'});$('#ask').click()};
+}
 addEventListener('hashchange',render);setInterval(tick,15000);render();
 navigator.storage?.persist?.();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>say('Offline mode needs the app to be served over HTTPS.'));
