@@ -22,6 +22,9 @@ Life tab: check-in, daily remedy, practice setter, habit analysis, manual screen
 ## 0.9
 Food and water log, saved foods, daily totals, energy split, seven-day averages. Schema v7 adds a store only.
 Not done: editing a food entry, custom meal names, body measurements and exercise log.
+## 0.10 Astrology engine boundary
+The existing approximate Astronomy Engine calculations now sit behind `astro-engine.js`. The provider interface is replaceable; no Swiss Ephemeris/AGPL code or licence change is included. Existing calculations and IndexedDB schema remain unchanged. The service-worker cache was bumped so installed PWAs fetch the new module.
+
 ## Install
 Upload all files to any HTTPS static host, open in Chrome on Android, then menu > Add to Home screen / Install app.
 Data belongs to that web address: export a backup before moving hosts.
