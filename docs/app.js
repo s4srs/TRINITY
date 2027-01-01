@@ -252,17 +252,22 @@ async function horoscope(n){
  const jhD=matched?jhoraDashaAt(saved?.data?.horoscope?.graha_dashas?.vimsottari,+at,+b.tz):null;
  const calcD=calculateVimshottari(+born,natal.Moon,+at);
  const dasha=jhD||{md:calcD.md?.name,ad:calcD.ad?.name,pd:calcD.pd?.name,source:'TRINITY calculated Vimshottari (365.25-day year)',start:calcD.pd?.start,end:calcD.pd?.end};
- const report=buildDailyReport({natal,ascendant,transits,at:+at,timezone:+b.tz,dasha,Astronomy:window.Astronomy});
+ const report=buildDailyReport({natal,ascendant,transits,at:+at,timezone:+b.tz,dasha,Astronomy:window.Astronomy,reference:matched?saved.data.horoscope:null});
  const dateText=at.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
  const dashaLine=['md','ad','pd'].map((k,i)=>dasha[k]?`<b>${['Mahadasha','Antardasha','Pratyantar'][i]}:</b> ${esc(dasha[k])}`:'').filter(Boolean).join(' · ');
  const next=dasha.nextStart?`Next dasha transition: ${new Date(dasha.nextStart).toLocaleString()}`:dasha.end?`Calculated period boundary: ${new Date(dasha.end).toLocaleString()}`:'';
  const p=report.panchanga;
  const areas=report.areas.map(a=>`<article class="astro-area"><h3>${esc(a.name)} — ${esc(a.status)}</h3><p>${esc(a.action)}</p><details><summary>Why the engine says this</summary><ul>${a.reasons.map(x=>`<li>${esc(x)}</li>`).join('')||'<li>No strong rule trigger was found.</li>'}</ul></details></article>`).join('');
- const natalRows=Object.entries(report.natal.planets).map(([name,x])=>`<tr><td>${esc(name)}</td><td>${esc(x.sign)}</td><td>${x.house}</td><td>${esc(x.dignity)}</td><td>${esc(x.functional.role)}</td><td>${x.retrograde?'Retrograde':'Direct'}${x.combust?', combust':''}</td><td>${x.aspects.map(a=>a.house).join(', ')}</td></tr>`).join('');
- const transitRows=report.transits.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.sign)} ${Math.floor(x.longitude%30)}°</td><td>${x.houseFromLagna}</td><td>${x.houseFromMoon}</td></tr>`).join('');
+ const natalRows=Object.entries(report.natal.planets).map(([name,x])=>`<tr><td>${esc(name)}</td><td>${esc(x.sign)}</td><td>${x.house}</td><td>${esc(x.dignity)}</td><td>${esc(x.functional.role)}</td><td>${x.retrograde?'Retrograde':'Direct'}${x.combust?', combust':''}</td><td>${x.aspects.map(a=>a.house).join(', ')}</td><td>${esc(x.navamsaSign)}${x.vargottama?' (Vargottama)':''}</td><td>${x.shadBala?.ratio?.toFixed(2)??'—'}</td></tr>`).join('');
+ const transitRows=report.transits.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.sign)} ${Math.floor(x.longitude%30)}°</td><td>${x.houseFromLagna}</td><td>${x.houseFromMoon}</td><td>${report.natal.samudhayaAshtakavarga?.[Math.floor(x.longitude/30)]??'—'}</td></tr>`).join('');
  const contactRows=report.closeContacts.map(x=>`<li>${esc(x.transit)} transit ${esc(x.type)} natal ${esc(x.natal)} (orb ${x.orb}°)</li>`).join('');
  const conjunctions=report.natal.conjunctions.map(x=>`<li>${esc(x.a)} conjunct ${esc(x.b)} (${x.orb}°)</li>`).join('');
  const lordRows=report.natal.houseLords.map(x=>`<li>House ${x.house} (${esc(x.sign)}) → ${esc(x.lord)}</li>`).join('');
+ const yogaRows=report.natal.yogas.map(x=>`<li><b>${esc(x.name)}</b> (${esc(x.varga)}): ${esc(x.rule)}</li>`).join('');
+ const doshaRows=report.natal.doshas.map(x=>`<li><b>${esc(x.name)}:</b> ${esc(x.summary.slice(0,280))}</li>`).join('');
+ const bhavaRows=(report.natal.bhavaBala||[]).map((x,i)=>`<li>House ${i+1}: ${Number.isFinite(x.ratio)?x.ratio.toFixed(2):'—'} strength ratio</li>`).join('');
+ const d9Rows=Object.entries(report.natal.divisional.D9||{}).filter(([k])=>k!=='Ascendant').map(([k,v])=>`<li>${esc(k)}: ${esc(v.sign||'')}</li>`).join('');
+ const d10Rows=Object.entries(report.natal.divisional.D10||{}).filter(([k])=>k!=='Ascendant').map(([k,v])=>`<li>${esc(k)}: ${esc(v.sign||'')}</li>`).join('');
  top(`<p class="dim">${esc(dateText)} · ${esc(ENGINE_INFO.label)}</p>
  <h3>Central theme: ${esc(report.centralTheme)}</h3>
  <p><b>Running periods:</b> ${dashaLine||'Unavailable'}<br><span class="dim">${esc(dasha.source||'Calculated from natal Moon')}${next?' · '+esc(next):''}</span></p>
@@ -271,9 +276,13 @@ async function horoscope(n){
  <h3>Moon today</h3><p>${esc(report.moon.sign)} · house ${report.moon.houseFromLagna} from Lagna and house ${report.moon.houseFromNatalMoon} from natal Moon.</p>
  <h3>Daily synthesis by life area</h3>${areas}
  <h3>Shad Ripu observation</h3><p><b>${esc(report.reflection.ripu)} — ${esc(report.reflection.theme)}</b><br>${esc(report.reflection.question)}</p><p class="dim">This is a contemplative prompt associated with the strongest active dasha lord, not a diagnosis or claim about your personality.</p>
- <details><summary>Transit positions and houses</summary><div style="overflow:auto"><table><thead><tr><th>Graha</th><th>Transit</th><th>From Lagna</th><th>From Moon</th></tr></thead><tbody>${transitRows}</tbody></table></div></details>
- <details><summary>Natal strength, lordship and condition</summary><div style="overflow:auto"><table><thead><tr><th>Graha</th><th>Sign</th><th>House</th><th>Dignity</th><th>Functional role</th><th>Motion/combustion</th><th>Aspect houses</th></tr></thead><tbody>${natalRows}</tbody></table></div></details>
+ <details><summary>Transit positions and houses</summary><div style="overflow:auto"><table><thead><tr><th>Graha</th><th>Transit</th><th>From Lagna</th><th>From Moon</th><th>SAV bindus</th></tr></thead><tbody>${transitRows}</tbody></table></div></details>
+ <details><summary>Natal strength, lordship and condition</summary><div style="overflow:auto"><table><thead><tr><th>Graha</th><th>Sign</th><th>House</th><th>Dignity</th><th>Functional role</th><th>Motion/combustion</th><th>Aspect houses</th><th>D9 sign</th><th>Shadbala ratio</th></tr></thead><tbody>${natalRows}</tbody></table></div></details>
  <details><summary>House lordships</summary><ul>${lordRows}</ul></details>
+ <details><summary>JHora strength, Bhava Bala and Ashtakavarga</summary><p>Shadbala ratios are shown beside each natal graha. A ratio above 1.00 meets the imported required strength; below 1.00 is below that threshold. Transit SAV bindus are shown in the transit table.</p><ul>${bhavaRows}</ul></details>
+ <details><summary>Imported JHora yogas</summary><p>${report.natal.yogaSummary?`Yogas found: ${report.natal.yogaSummary.total_yogas_found} of ${report.natal.yogaSummary.total_yogas_possible}; Raja yogas: ${report.natal.yogaSummary.total_raja_yogas_found}.`:'No matching JHora yoga reference loaded.'}</p><ul>${yogaRows||'<li>No imported yoga list.</li>'}</ul></details>
+ <details><summary>Imported JHora dosha notes</summary><ul>${doshaRows||'<li>No matching JHora dosha reference loaded.</li>'}</ul></details>
+ <details><summary>Imported divisional charts</summary><h4>D9 Navamsa</h4><ul>${d9Rows||'<li>No imported D9 data.</li>'}</ul><h4>D10 Dashamsa</h4><ul>${d10Rows||'<li>No imported D10 data.</li>'}</ul></details>
  <details><summary>Natal conjunctions</summary><ul>${conjunctions||'<li>No conjunctions within the engine 8° orb.</li>'}</ul></details>
  <details><summary>Close transit-to-natal contacts</summary><ul>${contactRows||'<li>No close contacts within the selected orbs.</li>'}</ul></details>
  <p class="dim">Method: whole-sign houses; Parashari 7th aspects plus Mars 4th/8th, Jupiter 5th/9th and Saturn 3rd/10th are exposed in natal structure. Daily scoring is a transparent heuristic combining dasha lordship/dignity and transit house contacts; it is not a classical bala calculation or a guaranteed prediction. Panchanga is an instant snapshot, not a sunrise-corrected local almanac.</p>
