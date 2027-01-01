@@ -93,13 +93,35 @@ function speed(Astronomy,name,at){
     return ((y-x+540)%360-180);
   }catch{return null}
 }
-export function enrichChart(natal,ascendant,at,Astronomy){
-  const planets={};
+const SHAD_ORDER=['Sun','Moon','Mars','Mercury','Jupiter','Venus','Saturn'];
+function referenceData(reference){
+  if(!reference)return null;
+  const totals=reference.shad_bala?.[7],ratios=reference.shad_bala?.[8],required=reference.shad_bala_required;
+  const shad={};
+  SHAD_ORDER.forEach((p,i)=>{if(Number.isFinite(+totals?.[i]))shad[p]={rupas:+totals[i],ratio:Number.isFinite(+ratios?.[i])?+ratios[i]:null,required:Number.isFinite(+required?.[i])?+required[i]:null}});
+  const bhava=(reference.bhava_bala||[]).map(v=>{
+    const nums=String(v).match(/-?\d+(?:\.\d+)?/g)||[];
+    return {total:+nums[0],rupas:+nums[1],ratio:+nums[2]};
+  });
+  const sav=reference.ashtakavarga?.samudhaya_ashtaka_varga||null;
+  const yogaValues=Object.values(reference.yogas?.yoga_list||{}).filter(Array.isArray);
+  const yogas=yogaValues.map(v=>({varga:String(v[0]||''),name:String(v[1]||''),rule:String(v[2]||''),description:String(v[3]||'')})).filter(v=>v.name);
+  const doshas=Object.entries(reference.doshas||{}).map(([name,html])=>({name,summary:String(html||'').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim()}));
+  const states=reference.planetary_states||{};
+  const d9=reference.divisional_charts?.['D-9_navamsa']||{};
+  const d10=reference.divisional_charts?.['D-10_dasamsa']||{};
+  return {shad,bhava,sav:Array.isArray(sav)?sav.map(Number):null,yogas,doshas,states,
+    divisional:{D9:d9,D10:d10},yogaSummary:reference.yogas?.summary||null};
+}
+export function enrichChart(natal,ascendant,at,Astronomy,reference){
+  const planets={},ref=referenceData(reference);
   for(const [name,lon] of Object.entries(natal)){
     const s=sign(lon),sp=speed(Astronomy,name,at),sun=natal.Sun,sep=sun==null?999:angle(lon,sun),isSun=name==='Sun';
+    const d9=ref?.divisional?.D9?.[name]?.sign||SIGNS[Math.floor(norm(lon)*9/30)%12];
     planets[name]={longitude:lon,sign:SIGNS[s],house:house(lon,ascendant),houseFromMoon:natal.Moon==null?null:house(lon,natal.Moon),
       dignity:dignity(name,lon),functional:functionalRole(name,sign(ascendant)),combust:!isSun&&COMBUST[name]!=null&&sep<COMBUST[name],
-      retrograde:sp==null?null:sp<0,aspects:naturalAspects(name).map(h=>({house:h,targetSign:(s+h-1)%12}))};
+      retrograde:sp==null?null:sp<0,aspects:naturalAspects(name).map(h=>({house:h,targetSign:(s+h-1)%12})),
+      navamsaSign:d9,vargottama:d9===SIGNS[s],shadBala:ref?.shad?.[name]||null};
   }
   const conjunctions=[],names=Object.keys(natal);
   for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++){
@@ -107,6 +129,9 @@ export function enrichChart(natal,ascendant,at,Astronomy){
     if(orb<=8)conjunctions.push({a:names[i],b:names[j],orb:+orb.toFixed(2)});
   }
   return {planets,conjunctions,ascendant:{longitude:ascendant,sign:SIGNS[sign(ascendant)]},
+    bhavaBala:ref?.bhava||null,samudhayaAshtakavarga:ref?.sav||null,
+    yogas:ref?.yogas||[],yogaSummary:ref?.yogaSummary||null,doshas:ref?.doshas||[],
+    planetaryStates:ref?.states||null,divisional:{D9:ref?.divisional?.D9||null,D10:ref?.divisional?.D10||null},
     houseLords:Array.from({length:12},(_,i)=>({house:i+1,sign:SIGNS[(sign(ascendant)+i)%12],lord:SIGN_LORDS[(sign(ascendant)+i)%12]}))};
 }
 function panchanga(sun,moon,at,tz){
@@ -137,6 +162,7 @@ function scoreArea(area,chart,transits,dasha){
     score+=((relevant?Math.min(2,relevant)*.65:0)+(beneficLordship?.35:0)-dusthana*.55)*weight;
     score+=(natal.dignity==='exalted'?.65:natal.dignity==='own sign'?.4:natal.dignity==='debilitated'?-.75:0)*weight;
     if(natal.combust)score-=.2*weight;
+    if(Number.isFinite(natal.shadBala?.ratio)){score+=(natal.shadBala.ratio-1)*.55*weight;reasons.push(p+' Shadbala ratio '+natal.shadBala.ratio.toFixed(2)+' (required 1.00)')}
     if(area.houses.includes(natal.house))score+=.2*weight;
     reasons.push(p+' period lord: natal '+natal.sign+', house '+natal.house+', '+natal.dignity+'; owns '+(houses.join(', ')||'no whole-sign house'));
   }
@@ -146,6 +172,8 @@ function scoreArea(area,chart,transits,dasha){
     const benefic=['Jupiter','Venus'].includes(p),malefic=['Sun','Mars','Saturn','Rahu','Ketu'].includes(p);
     if(area.houses.includes(h)){score+=transitWeight*(benefic?.55:malefic?-.3:.08);reasons.push(p+' transit occupies house '+h+' from Lagna')}
     if(area.houses.includes(hm)){score+=transitWeight*(benefic?.25:malefic?-.12:.04);reasons.push(p+' transit occupies house '+hm+' from natal Moon')}
+    const bindus=chart.samudhayaAshtakavarga?.[sign(lon)];
+    if(Number.isFinite(bindus)){score+=(bindus-28)*.018*transitWeight;reasons.push(p+' transit sign has '+bindus+' Sarvashtakavarga bindus')}
     const offsets=p==='Mars'?[4,7,8]:p==='Jupiter'?[5,7,9]:p==='Saturn'?[3,7,10]:[7];
     for(const offset of offsets){const targetHouse=(h+offset-2)%12+1;if(area.houses.includes(targetHouse)){score+=transitWeight*(benefic?.35:malefic?-.2:.04);reasons.push(p+' special aspect reaches house '+targetHouse)}}
     for(const target of area.planets){
@@ -169,8 +197,8 @@ const RIPU={
  Ketu:['moha','withdrawal / avoidance','Am I practising detachment, or avoiding a necessary human responsibility?'],
  Jupiter:['mada','certainty / moral pride','Where might my beliefs be protecting my ego from learning?']
 };
-export function buildDailyReport({natal,ascendant,transits,at=Date.now(),timezone=5.5,dasha,Astronomy}){
-  const chart=enrichChart(natal,ascendant,at,Astronomy),areas=AREAS.map(a=>scoreArea(a,chart,transits,dasha));
+export function buildDailyReport({natal,ascendant,transits,at=Date.now(),timezone=5.5,dasha,Astronomy,reference}){
+  const chart=enrichChart(natal,ascendant,at,Astronomy,reference),areas=AREAS.map(a=>scoreArea(a,chart,transits,dasha));
   const p=panchanga(transits.Sun,transits.Moon,at,timezone),moonHouse=house(transits.Moon,natal.Moon),moonLagna=house(transits.Moon,ascendant);
   const active=activeDashaNames(dasha),weighted=active.map((name,i)=>({name,weight:[3,2,1.5][i],natal:chart.planets[name]}));
   const dominant=weighted.find(x=>x.natal)?.name||'Moon',reflection=RIPU[dominant]||RIPU.Moon,contacts=[];
