@@ -132,23 +132,30 @@ function scoreArea(area,chart,transits,dasha){
     const weight=p===active[0]?3:p===active[1]?2:1.5;
     const dignityWeight=natal.dignity==='exalted'?1.4:natal.dignity==='own sign'?1.15:natal.dignity==='debilitated'?.65:1;
     const houses=natal.functional.owned,relevant=houses.filter(h=>area.houses.includes(h)).length;
-    score+=(relevant?Math.min(2,relevant)*1.3:0.25)*weight*dignityWeight;
-    if(area.houses.includes(natal.house))score+=.35*weight;
+    const dusthana=natal.functional.dusthana.filter(h=>area.houses.includes(h)).length;
+    const beneficLordship=natal.functional.trikona.length||natal.functional.kendra.length;
+    score+=((relevant?Math.min(2,relevant)*.65:0)+(beneficLordship?.35:0)-dusthana*.55)*weight;
+    score+=(natal.dignity==='exalted'?.65:natal.dignity==='own sign'?.4:natal.dignity==='debilitated'?-.75:0)*weight;
+    if(natal.combust)score-=.2*weight;
+    if(area.houses.includes(natal.house))score+=.2*weight;
     reasons.push(p+' period lord: natal '+natal.sign+', house '+natal.house+', '+natal.dignity+'; owns '+(houses.join(', ')||'no whole-sign house'));
   }
   for(const [p,lon] of Object.entries(transits)){
     const h=house(lon,chart.ascendant.longitude),hm=house(lon,chart.planets.Moon?.longitude??chart.ascendant.longitude);
     const transitWeight=p==='Jupiter'?1.35:p==='Saturn'?1.2:p==='Rahu'||p==='Ketu'?1.05:0.7;
-    if(area.houses.includes(h)){score+=transitWeight*.8;reasons.push(p+' transit occupies house '+h+' from Lagna')}
-    if(area.houses.includes(hm)){score+=transitWeight*.35;reasons.push(p+' transit occupies house '+hm+' from natal Moon')}
+    const benefic=['Jupiter','Venus'].includes(p),malefic=['Sun','Mars','Saturn','Rahu','Ketu'].includes(p);
+    if(area.houses.includes(h)){score+=transitWeight*(benefic?.55:malefic?-.3:.08);reasons.push(p+' transit occupies house '+h+' from Lagna')}
+    if(area.houses.includes(hm)){score+=transitWeight*(benefic?.25:malefic?-.12:.04);reasons.push(p+' transit occupies house '+hm+' from natal Moon')}
+    const offsets=p==='Mars'?[4,7,8]:p==='Jupiter'?[5,7,9]:p==='Saturn'?[3,7,10]:[7];
+    for(const offset of offsets){const targetHouse=(h+offset-2)%12+1;if(area.houses.includes(targetHouse)){score+=transitWeight*(benefic?.35:malefic?-.2:.04);reasons.push(p+' special aspect reaches house '+targetHouse)}}
     for(const target of area.planets){
       const natal=chart.planets[target];
       if(natal&&angle(lon,natal.longitude)<5){score+=transitWeight*.7;reasons.push(p+' transit is within 5° of natal '+target)}
     }
   }
-  const avg=score/Math.max(1,active.length*1.8+2);
+  const avg=score/Math.max(1,active.length*1.5+2);
   return {id:area.id,name:area.name,score:+avg.toFixed(2),
-    status:avg>=1.15?'More supportive signals':avg<=.35?'More demanding signals':'Mixed signals',
+    status:avg>=.28?'More supportive signals':avg<=-.28?'More demanding signals':'Mixed signals',
     action:area.action,reasons:[...new Set(reasons)].slice(0,8)};
 }
 const RIPU={
