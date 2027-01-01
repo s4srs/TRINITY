@@ -113,7 +113,7 @@ function panchanga(sun,moon,at,tz){
   const elong=norm(moon-sun),tithiIndex=Math.floor(elong/12),yogaIndex=Math.floor(norm(sun+moon)/(360/27)),nakIndex=Math.floor(norm(moon)/(360/27)),nakFrac=norm(moon)/(360/27)-nakIndex;
   const half=Math.floor(elong/6),karana=half===0?'Kimstughna':half>=57?(['Shakuni','Chatushpada','Naga'][half-57]):KARANAS[(half-1)%7];
   const local=new Date(at+tz*3600000),weekday=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][local.getUTCDay()];
-  return {vara:weekday,tithi:(tithiIndex<15?'Shukla ':'Krishna ')+TITHIS[tithiIndex%15],nakshatra:NAKSHATRAS[nakIndex],pada:Math.floor(nakFrac*4)+1,
+  return {vara:weekday,tithi:(tithiIndex<15?'Shukla ':'Krishna ')+(tithiIndex===29?'Amavasya':TITHIS[tithiIndex%15]),nakshatra:NAKSHATRAS[nakIndex],pada:Math.floor(nakFrac*4)+1,
     yoga:YOGAS[yogaIndex],karana,elongation:+elong.toFixed(2),
     note:'Calculated for this instant; sunrise-based day boundaries and local Panchanga conventions can differ.'};
 }
