@@ -39,11 +39,16 @@ test('matching JHora reference contributes Shadbala, Bhava Bala, Ashtakavarga an
   ashtakavarga:{samudhaya_ashtaka_varga:[24,34,24,25,30,28,25,34,37,20,27,29]},
   yogas:{summary:{total_yogas_found:32,total_yogas_possible:283,total_raja_yogas_found:0},yoga_list:{ruchaka:['D1','Ruchaka Yoga','Mars in own sign','Traditional description']}},
   doshas:{'Manglik Dosha':'<html>Not present</html>'},
+  planetary_states:{retrograde_planets:['Jupiter','Saturn'],combusted_planets:[],exalted_planets:['Jupiter'],debilitated_planets:[],own_sign_planets:['Mars'],friend_sign_planets:['Venus','Saturn'],enemy_sign_planets:['Sun']},
   divisional_charts:{'D-9_navamsa':{Jupiter:{sign:'Sagittarius'}},'D-10_dasamsa':{Jupiter:{sign:'Leo'}}}
  };
  const report=buildDailyReport({natal,ascendant:322.5575,transits:natal,at:Date.UTC(2003,1,21,2,5),timezone:5.5,dasha:{md:'Jupiter',ad:'Saturn',pd:'Rahu'},reference});
  assert.equal(report.natal.planets.Jupiter.shadBala.ratio,1.28);
  assert.equal(report.natal.planets.Jupiter.navamsaSign,'Sagittarius');
+ assert.equal(report.natal.planets.Jupiter.retrograde,true);
+ assert.equal(report.natal.planets.Jupiter.dignity,'exalted');
+ assert.equal(report.natal.planets.Mars.dignity,'own sign');
+ assert.equal(report.natal.planets.Saturn.retrograde,true);
  assert.equal(report.natal.bhavaBala[0].ratio,.88);
  assert.equal(report.natal.samudhayaAshtakavarga[8],37);
  assert.equal(report.natal.yogas[0].name,'Ruchaka Yoga');
