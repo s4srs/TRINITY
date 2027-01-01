@@ -39,3 +39,5 @@ The matched JHora reference now also contributes Shadbala totals/required ratios
 Daily synthesis now weights matching JHora Shadbala ratios, relevant Bhava Bala, transit-sign Sarvashtakavarga bindus and D9 Vargottama status; imported JHora retrograde/combustion/dignity state lists take precedence over estimates when available. The latest test also validates these imported planetary states.
 
 The old generic favourable-day label was removed from the chart overview; the full daily synthesis is now the single source for category-level daily guidance.
+
+Release cache: bumped the service-worker cache to `trinity-v14-jyotish-intelligence` after all engine/UI edits so existing installed PWAs refresh the new module and report.
