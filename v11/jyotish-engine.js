@@ -118,9 +118,13 @@ export function enrichChart(natal,ascendant,at,Astronomy,reference){
   for(const [name,lon] of Object.entries(natal)){
     const s=sign(lon),sp=speed(Astronomy,name,at),sun=natal.Sun,sep=sun==null?999:angle(lon,sun),isSun=name==='Sun';
     const d9=ref?.divisional?.D9?.[name]?.sign||SIGNS[Math.floor(norm(lon)*9/30)%12];
+    const states=ref?.states||{},listed=(key)=>Array.isArray(states[key])&&states[key].map(canonical).includes(name);
+    const jhDignity=listed('exalted_planets')?'exalted':listed('debilitated_planets')?'debilitated':listed('own_sign_planets')?'own sign':listed('friend_sign_planets')?'friend sign':listed('enemy_sign_planets')?'enemy sign':null;
+    const combust=ref?.states?listed('combusted_planets'):(!isSun&&COMBUST[name]!=null&&sep<COMBUST[name]);
+    const retrograde=ref?.states&&!['Rahu','Ketu'].includes(name)?listed('retrograde_planets'):(sp==null?null:sp<0);
     planets[name]={longitude:lon,sign:SIGNS[s],house:house(lon,ascendant),houseFromMoon:natal.Moon==null?null:house(lon,natal.Moon),
-      dignity:dignity(name,lon),functional:functionalRole(name,sign(ascendant)),combust:!isSun&&COMBUST[name]!=null&&sep<COMBUST[name],
-      retrograde:sp==null?null:sp<0,aspects:naturalAspects(name).map(h=>({house:h,targetSign:(s+h-1)%12})),
+      dignity:jhDignity||dignity(name,lon),functional:functionalRole(name,sign(ascendant)),combust,retrograde,
+      aspects:naturalAspects(name).map(h=>({house:h,targetSign:(s+h-1)%12})),
       navamsaSign:d9,vargottama:d9===SIGNS[s],shadBala:ref?.shad?.[name]||null};
   }
   const conjunctions=[],names=Object.keys(natal);
@@ -163,6 +167,7 @@ function scoreArea(area,chart,transits,dasha){
     score+=(natal.dignity==='exalted'?.65:natal.dignity==='own sign'?.4:natal.dignity==='debilitated'?-.75:0)*weight;
     if(natal.combust)score-=.2*weight;
     if(Number.isFinite(natal.shadBala?.ratio)){score+=(natal.shadBala.ratio-1)*.55*weight;reasons.push(p+' Shadbala ratio '+natal.shadBala.ratio.toFixed(2)+' (required 1.00)')}
+    if(natal.vargottama){score+=.22*weight;reasons.push(p+' is Vargottama in the imported/calculated D9')}
     if(area.houses.includes(natal.house))score+=.2*weight;
     reasons.push(p+' period lord: natal '+natal.sign+', house '+natal.house+', '+natal.dignity+'; owns '+(houses.join(', ')||'no whole-sign house'));
   }
@@ -181,6 +186,8 @@ function scoreArea(area,chart,transits,dasha){
       if(natal&&angle(lon,natal.longitude)<5){score+=transitWeight*.7;reasons.push(p+' transit is within 5° of natal '+target)}
     }
   }
+  const bhavaRatios=area.houses.map(h=>chart.bhavaBala?.[h-1]?.ratio).filter(Number.isFinite);
+  if(bhavaRatios.length){const mean=bhavaRatios.reduce((a,b)=>a+b,0)/bhavaRatios.length;score+=(mean-1)*.5;reasons.push('Bhava Bala average for relevant houses: '+mean.toFixed(2)+' ratio')}
   const avg=score/Math.max(1,active.length*1.5+2);
   return {id:area.id,name:area.name,score:+avg.toFixed(2),
     status:avg>=.28?'More supportive signals':avg<=-.28?'More demanding signals':'Mixed signals',
