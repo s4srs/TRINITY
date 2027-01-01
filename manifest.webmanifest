@@ -1,0 +1,14 @@
+{
+  "name": "TRINITY — Personal Life Tracker",
+  "short_name": "TRINITY",
+  "description": "Your personal time, sadhana, finance, fitness and astrology tracker.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101116",
+  "theme_color": "#101116",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
