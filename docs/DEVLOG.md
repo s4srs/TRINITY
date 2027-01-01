@@ -35,3 +35,5 @@ Added a deterministic interpretation module for whole-sign house lordships, natu
 Validation: the Jyotish engine was syntax-checked and its JHora calibration/Panchanga smoke tests passed against the imported Amravati reference chart (Jupiter/Saturn/Rahu active on 2027-01-02; next PD transition 2027-01-20 13:31 IST; natal Panchanga labels matched JHora). Added a Node test file and a GitHub Actions validation workflow; verify the workflow run in Actions after the branch push.
 
 The matched JHora reference now also contributes Shadbala totals/required ratios, Bhava Bala, Sarvashtakavarga bindus for transit signs, imported yoga/dosha summaries, and D9/D10 placements. These reference-only layers are used only when the exported birth details match the saved profile. Tests cover this path.
+
+Daily synthesis now weights matching JHora Shadbala ratios, relevant Bhava Bala, transit-sign Sarvashtakavarga bindus and D9 Vargottama status; imported JHora retrograde/combustion/dignity state lists take precedence over estimates when available. The latest test also validates these imported planetary states.
