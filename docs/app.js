@@ -137,7 +137,7 @@ async function astro(n){const [rec,jh]=await Promise.all([db.get('birthProfile',
   if(!window.Astronomy)return say('The astronomy library did not load. Check your connection and reload.');
   const born=new Date(Date.parse(v('birthDate')+'T'+v('birthTime')+'Z')-v('tz')*3600000),now=new Date(),natal=sky(born).p,cur=sky(now).p,asc=lagna(born,+v('lat'),+v('lon'));
   const sign=x=>Math.floor(x/30),from=(x,base)=>(sign(x)-sign(base)+12)%12+1,moon=natal.Moon,ni=Math.floor(moon/(40/3)),frac=moon/(40/3)%1;
-  const calcD=calculateVimshottari(+born,moon,+now),md=calcD.md,ad=calcD.ad,pd=calcD.pd;const refD=matchJHoraBirth(jh?.data?.birth_details,rec)?jhoraDashaAt(jh?.data?.horoscope?.graha_dashas?.vimsottari,+now,+rec.tz):null;const displayD=refD||{md:md?.name,ad:ad?.name,pd:pd?.name,source:'TRINITY calculated Vimshottari (365.25-day year)'};
+  const calcD=calculateVimshottari(+born,moon,+now),md=calcD.md,ad=calcD.ad,pd=calcD.pd;const profile={birthDate:v('birthDate'),birthTime:v('birthTime'),lat:+v('lat'),lon:+v('lon'),tz:+v('tz')};const refD=matchJHoraBirth(jh?.data?.birth_details,profile)?jhoraDashaAt(jh?.data?.horoscope?.graha_dashas?.vimsottari,+now,+rec.tz):null;const displayD=refD||{md:md?.name,ad:ad?.name,pd:pd?.name,source:'TRINITY calculated Vimshottari (365.25-day year)'};
   const mh=from(cur.Moon,moon),ok=[1,3,6,7,10,11].includes(mh),day=x=>new Date(x).toLocaleDateString(undefined,{dateStyle:'medium'});
   $('#out').innerHTML=`<h2>Calculated chart</h2><p>Ascendant: ${place(asc)}<br>Moon: ${SIGNS[sign(moon)]}, ${NAKS[ni]} pada ${Math.floor(frac*4)+1}</p>${Object.entries(natal).map(([k,x])=>`<p>${k}: ${place(x)}, house ${from(x,asc)}</p>`).join('')}
   <h2>Vimshottari now</h2>${[['Mahadasha',displayD.md],['Antardasha',displayD.ad],['Pratyantar',displayD.pd]].map(([l,d])=>d?`<p>${l}: ${esc(d)}</p>`:'').join('')+`<p class="dim">${esc(displayD.source)}${refD&&refD.nextStart?'; next transition '+new Date(refD.nextStart).toLocaleString():''}</p>`}
@@ -258,7 +258,7 @@ async function horoscope(n){
  const next=dasha.nextStart?`Next dasha transition: ${new Date(dasha.nextStart).toLocaleString()}`:dasha.end?`Calculated period boundary: ${new Date(dasha.end).toLocaleString()}`:'';
  const p=report.panchanga;
  const areas=report.areas.map(a=>`<article class="astro-area"><h3>${esc(a.name)} — ${esc(a.status)}</h3><p>${esc(a.action)}</p><details><summary>Why the engine says this</summary><ul>${a.reasons.map(x=>`<li>${esc(x)}</li>`).join('')||'<li>No strong rule trigger was found.</li>'}</ul></details></article>`).join('');
- const natalRows=Object.entries(report.natal.planets).map(([name,x])=>`<tr><td>${esc(name)}</td><td>${esc(x.sign)}</td><td>${x.house}</td><td>${esc(x.dignity)}</td><td>${esc(x.functional.role)}</td><td>${x.retrograde?'Retrograde':'Direct'}${x.combust?', combust':''}</td></tr>`).join('');
+ const natalRows=Object.entries(report.natal.planets).map(([name,x])=>`<tr><td>${esc(name)}</td><td>${esc(x.sign)}</td><td>${x.house}</td><td>${esc(x.dignity)}</td><td>${esc(x.functional.role)}</td><td>${x.retrograde?'Retrograde':'Direct'}${x.combust?', combust':''}</td><td>${x.aspects.map(a=>a.house).join(', ')}</td></tr>`).join('');
  const transitRows=report.transits.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.sign)} ${Math.floor(x.longitude%30)}°</td><td>${x.houseFromLagna}</td><td>${x.houseFromMoon}</td></tr>`).join('');
  const contactRows=report.closeContacts.map(x=>`<li>${esc(x.transit)} transit ${esc(x.type)} natal ${esc(x.natal)} (orb ${x.orb}°)</li>`).join('');
  const conjunctions=report.natal.conjunctions.map(x=>`<li>${esc(x.a)} conjunct ${esc(x.b)} (${x.orb}°)</li>`).join('');
@@ -272,7 +272,7 @@ async function horoscope(n){
  <h3>Daily synthesis by life area</h3>${areas}
  <h3>Shad Ripu observation</h3><p><b>${esc(report.reflection.ripu)} — ${esc(report.reflection.theme)}</b><br>${esc(report.reflection.question)}</p><p class="dim">This is a contemplative prompt associated with the strongest active dasha lord, not a diagnosis or claim about your personality.</p>
  <details><summary>Transit positions and houses</summary><div style="overflow:auto"><table><thead><tr><th>Graha</th><th>Transit</th><th>From Lagna</th><th>From Moon</th></tr></thead><tbody>${transitRows}</tbody></table></div></details>
- <details><summary>Natal strength, lordship and condition</summary><div style="overflow:auto"><table><thead><tr><th>Graha</th><th>Sign</th><th>House</th><th>Dignity</th><th>Functional role</th><th>Motion/combustion</th></tr></thead><tbody>${natalRows}</tbody></table></div></details>
+ <details><summary>Natal strength, lordship and condition</summary><div style="overflow:auto"><table><thead><tr><th>Graha</th><th>Sign</th><th>House</th><th>Dignity</th><th>Functional role</th><th>Motion/combustion</th><th>Aspect houses</th></tr></thead><tbody>${natalRows}</tbody></table></div></details>
  <details><summary>House lordships</summary><ul>${lordRows}</ul></details>
  <details><summary>Natal conjunctions</summary><ul>${conjunctions||'<li>No conjunctions within the engine 8° orb.</li>'}</ul></details>
  <details><summary>Close transit-to-natal contacts</summary><ul>${contactRows||'<li>No close contacts within the selected orbs.</li>'}</ul></details>
