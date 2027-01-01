@@ -1,0 +1,17 @@
+:root{--bg:#0b1030;--card:#151b45;--line:#2b3270;--gold:#c6a15b;--violet:#8b7cf6;--ink:#ece9f5;--dim:#a6a8cc;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding-bottom:84px}
+header,main,#msg{max-width:960px;margin:auto;padding:0 16px}h1,h2{font-family:Georgia,"Noto Serif",serif;font-weight:400;color:var(--gold);margin:16px 0 4px}
+header p{margin:0;color:var(--dim)}h2{font-size:1.25rem;margin-top:0}
+.grid{display:grid;gap:12px;margin-top:12px}@media(min-width:700px){.grid{grid-template-columns:1fr 1fr}}
+section{background:var(--card);border-radius:16px;padding:16px;min-width:0}
+label{display:block;color:var(--dim);margin-top:8px}
+input,textarea,button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px}
+input,textarea{width:100%}button{cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--violet)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row input{flex:1;width:auto}
+.dial{width:180px;height:180px;border-radius:50%;margin:8px auto;display:grid;place-items:center;background:conic-gradient(var(--gold) var(--p),var(--line) 0)}
+.dial div{width:164px;height:164px;border-radius:50%;background:var(--card);display:grid;place-content:center;text-align:center;font:2rem Georgia,serif}
+.dial small{font:.8rem system-ui;color:var(--dim)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding:8px 4px calc(8px + env(safe-area-inset-bottom))}
+nav a{flex:1;font-size:.82rem;text-align:center;color:var(--dim);text-decoration:none;padding:12px 0}nav a[aria-current]{color:var(--gold);border-top:2px solid var(--gold)}
+select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;min-height:44px}.bar{height:10px;border-radius:5px;background:var(--gold);margin-bottom:8px}.big{font:2.4rem Georgia,serif}
+#msg:not(:empty){color:var(--gold);padding-top:8px}.dim{color:var(--dim)}
