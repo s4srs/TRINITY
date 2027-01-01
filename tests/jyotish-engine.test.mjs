@@ -29,3 +29,22 @@ test('instant Panchanga formula matches the imported JHora natal snapshot',()=>{
  assert.equal(report.panchanga.yoga,'Ganda');
  assert.equal(report.panchanga.karana,'Taitila');
 });
+
+test('matching JHora reference contributes Shadbala, Bhava Bala, Ashtakavarga and divisional context',()=>{
+ const reference={
+  shad_bala:[[],[],[],[],[],[],[403.48,358.2,399.84,484.66,499.89,495.85,279.4],[6.72,5.97,6.66,8.08,8.33,8.26,4.66],[1.03,.99,1.33,1.15,1.28,1.5,.93]],
+  shad_bala_required:[6.5,6,5,7,6.5,5.5,5],
+  bhava_bala:['[369.79 6.16 0.88]'],
+  ashtakavarga:{samudhaya_ashtaka_varga:[24,34,24,25,30,28,25,34,37,20,27,29]},
+  yogas:{summary:{total_yogas_found:32,total_yogas_possible:283,total_raja_yogas_found:0},yoga_list:{ruchaka:['D1','Ruchaka Yoga','Mars in own sign','Traditional description']}},
+  doshas:{'Manglik Dosha':'<html>Not present</html>'},
+  divisional_charts:{'D-9_navamsa':{Jupiter:{sign:'Sagittarius'}},'D-10_dasamsa':{Jupiter:{sign:'Leo'}}}
+ };
+ const report=buildDailyReport({natal,ascendant:322.5575,transits:natal,at:Date.UTC(2003,1,21,2,5),timezone:5.5,dasha:{md:'Jupiter',ad:'Saturn',pd:'Rahu'},reference});
+ assert.equal(report.natal.planets.Jupiter.shadBala.ratio,1.28);
+ assert.equal(report.natal.planets.Jupiter.navamsaSign,'Sagittarius');
+ assert.equal(report.natal.bhavaBala[0].ratio,.88);
+ assert.equal(report.natal.samudhayaAshtakavarga[8],37);
+ assert.equal(report.natal.yogas[0].name,'Ruchaka Yoga');
+ assert.match(report.natal.doshas[0].summary,/Not present/);
+});
