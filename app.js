@@ -1,5 +1,5 @@
 const KEY='trinity-v1-data';
-const today=()=>new Date().toLocaleDateString('en-CA');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 let data=load();
 let page='home', selected=today(), running=null, deferredInstall=null;
 function load(){try{return JSON.parse(localStorage.getItem(KEY))||{days:{},birth:{}}}catch{return{days:{},birth:{}}}}
@@ -56,7 +56,11 @@ on('addFinance',()=>{const amount=+document.getElementById('financeAmount').valu
 on('addMeal',()=>{const name=document.getElementById('mealName').value.trim();if(!name)return toast('Enter a meal');day().meals.push({name,protein:+document.getElementById('mealProtein').value||0});save();render();toast('Meal added')});
 on('saveBirth',()=>{data.birth={date:document.getElementById('birthDate').value,time:document.getElementById('birthTime').value,place:document.getElementById('birthPlace').value};save();toast('Birth details saved locally')});
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>setPage(b.dataset.go)))}
-document.querySelector('.bottom-nav').addEventListener('click',e=>{const b=e.target.closest('.nav-item[data-page]');if(b){e.preventDefault();setPage(b.dataset.page)}});
+let lastNavAction=0;
+function handleNav(e){const b=e.target.closest('.nav-item[data-page]');if(!b)return;e.preventDefault();e.stopPropagation();const now=Date.now();if(e.type==='click'&&now-lastNavAction<600)return;lastNavAction=now;setPage(b.dataset.page)}
+const nav=document.querySelector('.bottom-nav');
+if(nav){nav.addEventListener('pointerup',handleNav,{passive:false});nav.addEventListener('click',handleNav);}
+window.addEventListener('error',e=>{const v=document.getElementById('view');if(v)v.innerHTML='<div class="card"><h2>TRINITY encountered an error</h2><p class="muted">The app is still open, but this screen could not load. Reload to try again.</p><button class="primary" onclick="location.reload()">Reload TRINITY</button></div>';});
 document.getElementById('selectedDate').addEventListener('change',e=>{selected=e.target.value||today();render()});
 document.getElementById('prevDay').addEventListener('click',()=>shift(-1));document.getElementById('nextDay').addEventListener('click',()=>shift(1));
 function shift(n){const d=new Date(selected+'T12:00:00');d.setDate(d.getDate()+n);selected=d.toLocaleDateString('en-CA');render()}
