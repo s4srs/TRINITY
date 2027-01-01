@@ -1,4 +1,4 @@
-const CACHE='trinity-v13-jyotish-engine'; // bump on every release
+const CACHE='trinity-v14-jyotish-intelligence'; // bump on every release
 const FILES=['./','index.html','app.css','app.js','astro-engine.js','jyotish-engine.js','db.js','manifest.json','icon-192.png','icon-512.png'];
 const OPTIONAL=['https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
