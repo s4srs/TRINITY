@@ -4,7 +4,18 @@ let data=load();
 let page='home', selected=today(), running=null, deferredInstall=null;
 function load(){try{return JSON.parse(localStorage.getItem(KEY))||{days:{},birth:{}}}catch{return{days:{},birth:{}}}}
 function save(){localStorage.setItem(KEY,JSON.stringify(data))}
-function day(){return data.days[selected] ||= {time:[],japa:0,weight:'',water:0,meals:[],finance:[]}}
+function day(){
+  if(!data || typeof data!=='object') data={days:{},birth:{}};
+  if(!data.days || typeof data.days!=='object') data.days={};
+  const d=data.days[selected] ||= {};
+  if(!Array.isArray(d.time)) d.time=[];
+  if(!Array.isArray(d.meals)) d.meals=[];
+  if(!Array.isArray(d.finance)) d.finance=[];
+  if(!Number.isFinite(+d.japa)) d.japa=0;
+  if(!Number.isFinite(+d.water)) d.water=0;
+  if(d.weight==null) d.weight='';
+  return d;
+}
 function mins(n){return Math.floor(n/60)+'h '+String(n%60).padStart(2,'0')+'m'}
 function totalTime(){return day().time.reduce((a,x)=>a+(+x.minutes||0),0)}
 function money(n){return '₹'+Number(n||0).toLocaleString('en-IN')}
@@ -25,7 +36,17 @@ function life(){const d=day(),inc=d.finance.filter(x=>x.kind==='Income').reduce(
 '<div class="card"><div class="row"><div class="card-title">Finance today</div><span class="pill">NET '+money(inc-exp)+'</span></div><div class="muted" style="margin-top:8px">Income '+money(inc)+' · Expenses '+money(exp)+'</div><div class="form-row"><div class="field"><label>Type</label><select id="financeKind"><option>Expense</option><option>Income</option></select></div><div class="field"><label>Amount (₹)</label><input id="financeAmount" type="number" min="1" placeholder="500"></div></div><div class="field"><label>Note</label><input id="financeNote" placeholder="Groceries, salary..."></div><button class="primary" id="addFinance">Add transaction</button></div>'+
 '<div class="card"><div class="card-title">Nutrition log</div><div class="form-row"><div class="field"><label>Meal / food</label><input id="mealName" placeholder="Paneer, dal, fruit..."></div><div class="field" style="max-width:100px"><label>Protein (g)</label><input id="mealProtein" type="number" min="0" placeholder="25"></div></div><button class="primary" id="addMeal">Add meal</button>'+(d.meals.length?d.meals.map(x=>'<div class="list-item"><span>'+esc(x.name)+'</span><strong>'+x.protein+'g protein</strong></div>').join(''):'<div class="empty">No meals logged yet.</div>')+'</div>'}
 function astro(){const b=data.birth||{};return section('Your sky','PERSONAL ASTROLOGY')+'<div class="hero"><div class="section-kicker">NOT A GENERIC SUN SIGN</div><h2>Your chart.<br>Your timing.</h2><p>The astrology area is being prepared for birth-chart-based calculations: natal placements, Vimshottari dasha and daily transits.</p></div><div class="card"><div class="card-title">Birth details</div><p class="muted">Add or confirm your birth data. These details stay on this device.</p><div class="stack"><div class="field"><label>Date of birth</label><input id="birthDate" type="date" value="'+esc(b.date||'')+'"></div><div class="form-row"><div class="field"><label>Birth time</label><input id="birthTime" type="time" value="'+esc(b.time||'')+'"></div><div class="field"><label>Birth place</label><input id="birthPlace" value="'+esc(b.place||'')+'" placeholder="City, country"></div></div><button class="primary" id="saveBirth">Save birth details</button></div></div><div class="card"><div class="card-title">Calculation integrity</div><div class="astro-note">No daily prediction is shown yet. I won't invent planetary positions or present generic horoscope text as a personalized calculation. The next astrology phase needs a verified ephemeris and chosen ayanāṃśa / house-system settings.</div></div>'}
-function render(){document.getElementById('selectedDate').value=selected;document.getElementById('dayName').textContent=selected===today()?'TODAY':new Date(selected+'T12:00:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}).toUpperCase();const views={home,time,sadhana,life,astro};document.getElementById('view').innerHTML=views[page]();bind()}
+function render(){
+  const dateInput=document.getElementById('selectedDate');
+  const dayName=document.getElementById('dayName');
+  const view=document.getElementById('view');
+  if(!dateInput || !dayName || !view) return;
+  dateInput.value=selected;
+  dayName.textContent=selected===today()?'TODAY':new Date(selected+'T12:00:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}).toUpperCase();
+  const views={home,time,sadhana,life,astro};
+  try { view.innerHTML=views[page](); bind(); }
+  catch(error) { console.error('TRINITY render error:',error); view.innerHTML='<div class="card"><h2>Could not load this section</h2><p class="muted">Your saved data has been preserved. Please reload TRINITY.</p><button class="primary" onclick="location.reload()">Reload app</button></div>'; }
+}
 function bind(){const on=(id,fn)=>{const e=document.getElementById(id);if(e)e.addEventListener('click',fn)};
 on('saveReflection',()=>{day().reflection=document.getElementById('reflection').value;save();toast('Reflection saved')});
 on('addTime',()=>{const task=document.getElementById('timeTask').value.trim(),minutes=+document.getElementById('timeMinutes').value;if(!task||minutes<1)return toast('Enter an activity and minutes');day().time.push({task,minutes});save();render();toast('Time entry added')});
@@ -35,7 +56,7 @@ on('addFinance',()=>{const amount=+document.getElementById('financeAmount').valu
 on('addMeal',()=>{const name=document.getElementById('mealName').value.trim();if(!name)return toast('Enter a meal');day().meals.push({name,protein:+document.getElementById('mealProtein').value||0});save();render();toast('Meal added')});
 on('saveBirth',()=>{data.birth={date:document.getElementById('birthDate').value,time:document.getElementById('birthTime').value,place:document.getElementById('birthPlace').value};save();toast('Birth details saved locally')});
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>setPage(b.dataset.go)))}
-document.querySelectorAll('.nav-item').forEach(b=>b.addEventListener('click',()=>setPage(b.dataset.page)));
+document.querySelector('.bottom-nav').addEventListener('click',e=>{const b=e.target.closest('.nav-item[data-page]');if(b){e.preventDefault();setPage(b.dataset.page)}});
 document.getElementById('selectedDate').addEventListener('change',e=>{selected=e.target.value||today();render()});
 document.getElementById('prevDay').addEventListener('click',()=>shift(-1));document.getElementById('nextDay').addEventListener('click',()=>shift(1));
 function shift(n){const d=new Date(selected+'T12:00:00');d.setDate(d.getDate()+n);selected=d.toLocaleDateString('en-CA');render()}
