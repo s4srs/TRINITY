@@ -1,4 +1,5 @@
 import * as db from './db.js';
+import {getSky,getAscendant,ENGINE_INFO} from './astro-engine.js';
 const $=s=>document.querySelector(s);
 const key=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const fromKey=k=>new Date(k+'T12:00:00');
@@ -124,11 +125,8 @@ const NAKS='Ashwini,Bharani,Krittika,Rohini,Mrigashira,Ardra,Punarvasu,Pushya,As
 const LORDS=[['Ketu',7],['Venus',20],['Sun',6],['Moon',10],['Mars',7],['Rahu',18],['Jupiter',16],['Saturn',19],['Mercury',17]];
 const HOUSE=['self and mood','money and family speech','effort and courage','home and comfort','study and creativity','work routine and health','partnership','change and caution','learning and faith','career','gains and friends','rest and expenses'];
 const norm=x=>(x%360+360)%360;
-function sky(at){const A=window.Astronomy,T=(at-Date.UTC(2000,0,1,12))/3155760000000,ay=23.857+1.397*T,p={};
- for(const b of ['Sun','Moon','Mars','Mercury','Jupiter','Venus','Saturn'])p[b]=norm(A.Ecliptic(A.GeoVector(b,at,true)).elon-ay);
- p.Rahu=norm(125.04452-1934.136261*T-ay);p.Ketu=norm(p.Rahu+180);return {p,ay,T}}
-function lagna(at,lat,lon){const r=Math.PI/180,{ay,T}=sky(at),e=(23.4393-.013*T)*r,th=(window.Astronomy.SiderealTime(at)*15+lon)*r;
- return norm(Math.atan2(Math.cos(th),-(Math.sin(th)*Math.cos(e)+Math.tan(lat*r)*Math.sin(e)))/r-ay)}
+function sky(at){return getSky(at,window.Astronomy)}
+function lagna(at,lat,lon){return getAscendant(at,lat,lon,window.Astronomy)}
 const place=x=>`${SIGNS[Math.floor(x/30)]} ${Math.floor(x%30)}°${String(Math.floor(x*60%60)).padStart(2,'0')}′`;
 function periods(start,years,first,now){let t=start;for(let i=0;i<9;i++){const [name,y]=LORDS[(first+i)%9],len=years*y/120*31557600000;if(now<t+len)return {name,i:(first+i)%9,start:t,years:years*y/120,end:t+len};t+=len}}
 async function astro(n){const rec=await db.get('birthProfile','owner');if(n!==turn)return;
@@ -143,7 +141,7 @@ async function astro(n){const rec=await db.get('birthProfile','owner');if(n!==tu
   $('#out').innerHTML=`<h2>Calculated chart</h2><p>Ascendant: ${place(asc)}<br>Moon: ${SIGNS[sign(moon)]}, ${NAKS[ni]} pada ${Math.floor(frac*4)+1}</p>${Object.entries(natal).map(([k,x])=>`<p>${k}: ${place(x)}, house ${from(x,asc)}</p>`).join('')}
   <h2>Vimshottari now</h2>${[['Mahadasha',md],['Antardasha',ad],['Pratyantar',pd]].map(([l,d])=>d?`<p>${l}: ${d.name}<br><span class="dim">${day(d.start)} to ${day(d.end)}</span></p>`:'').join('')}
   <h2>Today (traditional reading)</h2><p>The Moon is in house ${mh} from your natal Moon, a theme of ${HOUSE[mh-1]}. Tradition treats this as ${ok?'a supportive day to act':'a day to go gently and finish what is pending'}.</p><p class="dim">Astrology is a traditional practice, not a proven prediction.</p>
-  <h2>Transits now</h2>${Object.entries(cur).map(([k,x])=>`<p>${k}: ${place(x)}, house ${from(x,asc)} from ascendant</p>`).join('')}<p class="dim">Positions: Astronomy Engine with an approximate Lahiri ayanamsa; Rahu and Ketu are mean nodes. Whole-sign houses. Check against trusted software, especially near a sign boundary.</p>`;rich(born,natal,asc,md)};
+  <h2>Transits now</h2>${Object.entries(cur).map(([k,x])=>`<p>${k}: ${place(x)}, house ${from(x,asc)} from ascendant</p>`).join('')}<p class="dim">Positions: ${ENGINE_INFO.label}; Rahu and Ketu are mean nodes. Whole-sign houses. Check against trusted software, especially near a sign boundary.</p>`;rich(born,natal,asc,md)};
  $('#calc').onclick=()=>{try{calc()}catch(e){fail(e)}};if(rec?.lat&&rec?.birthDate)$('#calc').click()}
 const CITIES='Amravati,20.93,77.75|Akola,20.70,77.00|Nagpur,21.15,79.09|Yavatmal,20.39,78.12|Wardha,20.74,78.60|Mumbai,19.08,72.88|Pune,18.52,73.86|Nashik,20.00,73.79|Chhatrapati Sambhajinagar,19.88,75.34|Nanded,19.14,77.32|Solapur,17.66,75.91|Kolhapur,16.70,74.24|Delhi,28.61,77.21|Bengaluru,12.97,77.59|Hyderabad,17.39,78.49|Chennai,13.08,80.27|Kolkata,22.57,88.36|Ahmedabad,23.02,72.57|Surat,21.17,72.83|Jaipur,26.91,75.79|Lucknow,26.85,80.95|Varanasi,25.32,82.97|Indore,22.72,75.86|Bhopal,23.26,77.41|Ujjain,23.18,75.78|Patna,25.59,85.14|Chandigarh,30.73,76.78|Kochi,9.93,76.27'.split('|').map(x=>x.split(','));
 function cityPicker(){const f=$('form');f.insertAdjacentHTML('afterbegin',`<label>City in India<select id="city"><option value="">Choose, or type details below</option>${CITIES.map((c,i)=>`<option value="${i}">${c[0]}</option>`).join('')}</select></label>`);
