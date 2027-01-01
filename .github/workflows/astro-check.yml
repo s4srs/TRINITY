@@ -1,0 +1,22 @@
+name: TRINITY astrology checks
+on:
+  push:
+    branches: [import/trinity-v11-reviewed]
+  pull_request:
+    branches: [import/trinity-v11-reviewed]
+  workflow_dispatch:
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          for f in docs/app.js docs/astro-engine.js docs/jyotish-engine.js v11/app.js v11/astro-engine.js v11/jyotish-engine.js; do
+            node --check "$f"
+          done
+      - name: Test Jyotish engine against JHora reference
+        run: node --test tests/jyotish-engine.test.mjs
