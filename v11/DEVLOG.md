@@ -28,3 +28,6 @@ The existing approximate Astronomy Engine calculations now sit behind `astro-eng
 ## Install
 Upload all files to any HTTPS static host, open in Chrome on Android, then menu > Add to Home screen / Install app.
 Data belongs to that web address: export a backup before moving hosts.
+
+## 0.11 Personalised Jyotish analysis engine
+Added a deterministic interpretation module for whole-sign house lordships, natural Parashari graha drishti, dignity, combustion approximation, retrograde motion estimate, conjunctions, instant Panchanga, active Vimshottari stack and transparent daily synthesis across work, resources, relationships, body/routine and sadhana. A matching imported Jagannatha Hora JSON supplies its exact Vimshottari sequence as a calibration reference; mismatched birth profiles are not used. No database schema or existing records changed. The daily scores are explicitly heuristic, not a classical Shadbala calculation or guaranteed prediction. The service-worker cache was bumped and the new module added to precache.
